@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Generator</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white p-6 rounded-2xl shadow-xl max-w-md w-full text-center">
+        <h1 class="text-2xl font-bold text-gray-800 mb-6">QR Code Generator</h1>
+        
+        <div class="mb-4 text-left">
+            <label class="block text-sm font-medium text-gray-700 mb-1">ข้อความ หรือ URL</label>
+            <input type="text" id="text-input" placeholder="เช่น https://www.google.com" 
+                   class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        </div>
+
+        <div class="mb-6 text-left">
+            <label class="block text-sm font-medium text-gray-700 mb-1">เลือกขนาด (พิกเซล)</label>
+            <select id="size-input" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <option value="150">150 x 150 px</option>
+                <option value="250" selected>250 x 250 px</option>
+                <option value="350">350 x 350 px</option>
+                <option value="500">500 x 500 px</option>
+            </select>
+        </div>
+
+        <button onclick="generateQRCode()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg transition duration-200 mb-6">
+            สร้าง QR Code
+        </button>
+
+        <div id="qrcode-container" class="flex justify-center mb-6 min-h-[150px] items-center">
+            <div id="qrcode" class="p-2 bg-white border rounded-lg hidden"></div>
+        </div>
+
+        <div id="download-box" class="hidden grid grid-cols-2 gap-4">
+            <button onclick="downloadQR('png')" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 rounded-lg transition">
+                ดาวน์โหลด PNG
+            </button>
+            <button onclick="downloadQR('jpeg')" class="bg-orange-600 hover:bg-orange-700 text-white font-medium py-2 rounded-lg transition">
+                ดาวน์โหลด JPG
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let qrcodeElement = document.getElementById("qrcode");
+        let qrCodeInstance = null;
+
+        function generateQRCode() {
+            let text = document.getElementById("text-input").value.trim();
+            let size = parseInt(document.getElementById("size-input").value);
+
+            if (!text) {
+                alert("กรุณากรอกข้อความหรือ URL ก่อนครับ");
+                return;
+            }
+
+            // ล้างค่า QR Code ตัวเก่าออกก่อน
+            qrcodeElement.innerHTML = "";
+            qrcodeElement.classList.remove("hidden");
+            document.getElementById("download-box").classList.remove("hidden");
+
+            // สร้าง QR Code ใหม่ตามขนาดที่เลือก
+            qrCodeInstance = new QRCode(qrcodeElement, {
+                text: text,
+                width: size,
+                height: size,
+                colorDark : "#000000",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+        }
+
+        function downloadQR(format) {
+            // หาแท็ก img หรือ canvas ที่ถูกสร้างขึ้นในกรง QR Code
+            let qrImg = qrcodeElement.querySelector("img");
+            let qrCanvas = qrcodeElement.querySelector("canvas");
+            
+            if (!qrImg && !qrCanvas) return;
+
+            let finalCanvas = document.createElement("canvas");
+            let ctx = finalCanvas.getContext("2d");
+            let size = parseInt(document.getElementById("size-input").value);
+
+            finalCanvas.width = size;
+            finalCanvas.height = size;
+
+            // ฟังก์ชันสำหรับสั่งดาวน์โหลดจริง
+            function triggerDownload(canvasElement) {
+                let mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+                let fileExtension = format === 'jpeg' ? 'jpg' : 'png';
+                
+                // หากเลือกเป็น JPG ต้องวาดพื้นหลังสีขาวก่อน เพราะปกติ QR เจนมาเป็นพื้นหลังโปร่งแสง
+                if (format === 'jpeg') {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, size, size);
+                }
+                
+                ctx.drawImage(canvasElement, 0, 0, size, size);
+
+                let imageLink = document.createElement("a");
+                imageLink.href = finalCanvas.toDataURL(mimeType, 1.0);
+                imageLink.download = `qrcode_${size}x${size}.${fileExtension}`;
+                imageLink.click();
+            }
+
+            // จัดการกรณีที่ Library แสดงผลออกมาเป็น Canvas หรือ Img
+            if (qrCanvas) {
+                triggerDownload(qrCanvas);
+            } else if (qrImg) {
+                // รอให้ภาพโหลดเสร็จก่อนดึงข้อมูลไปแปลงไฟล์
+                if (qrImg.complete) {
+                    triggerDownload(qrImg);
+                } else {
+                    qrImg.onload = function() {
+                        triggerDownload(qrImg);
+                    };
+                }
+            }
+        }
+    </script>
+</body>
+</html>
