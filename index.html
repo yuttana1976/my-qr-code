@@ -3,23 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QR Code Generator</title>
+    <title>QR Code & Clean Short URL</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
 
     <div class="bg-white p-6 rounded-2xl shadow-xl max-w-md w-full text-center">
-        <h1 class="text-2xl font-bold text-gray-800 mb-6">QR Code Generator</h1>
+        <h1 class="text-2xl font-bold text-gray-800 mb-2">QR Code & Short URL</h1>
+        <p class="text-sm text-gray-500 mb-6">เลือกสร้าง QR Code หรือย่อลิงก์ฟรีแยกตามการใช้งาน</p>
         
         <div class="mb-4 text-left">
-            <label class="block text-sm font-medium text-gray-700 mb-1">ข้อความ หรือ URL</label>
-            <input type="text" id="text-input" placeholder="เช่น https://www.google.com" 
+            <label class="block text-sm font-medium text-gray-700 mb-1">กรอกข้อความ หรือ URL</label>
+            <input type="text" id="text-input" placeholder="เช่น https://www.kapook.com" 
                    class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
 
         <div class="mb-6 text-left">
-            <label class="block text-sm font-medium text-gray-700 mb-1">เลือกขนาด (พิกเซล)</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">เลือกขนาด QR Code (พิกเซล)</label>
             <select id="size-input" class="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
                 <option value="150">150 x 150 px</option>
                 <option value="250" selected>250 x 250 px</option>
@@ -28,19 +29,35 @@
             </select>
         </div>
 
-        <button onclick="generateQRCode()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg transition duration-200 mb-6">
-            สร้าง QR Code
-        </button>
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <button onclick="generateDirectQR()" id="qr-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg transition duration-200 text-sm cursor-pointer">
+                สร้าง QR Code ตรง
+            </button>
+            <button onclick="shortenURLOnly()" id="short-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-lg transition duration-200 text-sm cursor-pointer">
+                ย่อลิงก์อย่างเดียว
+            </button>
+        </div>
+
+        <div id="short-url-box" class="hidden mb-6 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-left">
+            <label class="block text-xs font-semibold text-emerald-700 uppercase tracking-wider mb-1">ลิงก์สั้น (ไม่มีโฆษณาคั่น)</label>
+            <div class="flex items-center gap-2">
+                <input type="text" id="short-url-output" readonly 
+                       class="w-full bg-white px-3 py-1.5 text-sm border rounded text-emerald-600 font-medium focus:outline-none">
+                <button onclick="copyToClipboard()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium py-2 px-3 rounded transition shrink-0 cursor-pointer">
+                    คัดลอก
+                </button>
+            </div>
+        </div>
 
         <div id="qrcode-container" class="flex justify-center mb-6 min-h-[150px] items-center">
             <div id="qrcode" class="p-2 bg-white border rounded-lg hidden"></div>
         </div>
 
         <div id="download-box" class="hidden grid grid-cols-2 gap-4">
-            <button onclick="downloadQR('png')" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 rounded-lg transition">
+            <button onclick="downloadQR('png')" class="bg-gray-800 hover:bg-gray-900 text-white font-medium py-2 rounded-lg transition cursor-pointer">
                 ดาวน์โหลด PNG
             </button>
-            <button onclick="downloadQR('jpeg')" class="bg-orange-600 hover:bg-orange-700 text-white font-medium py-2 rounded-lg transition">
+            <button onclick="downloadQR('jpeg')" class="bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 rounded-lg transition cursor-pointer">
                 ดาวน์โหลด JPG
             </button>
         </div>
@@ -48,38 +65,110 @@
 
     <script>
         let qrcodeElement = document.getElementById("qrcode");
-        let qrCodeInstance = null;
+        let qrBtn = document.getElementById("qr-btn");
+        let shortBtn = document.getElementById("short-btn");
 
-        function generateQRCode() {
-            let text = document.getElementById("text-input").value.trim();
+        function resetDisplay() {
+            qrcodeElement.innerHTML = "";
+            qrcodeElement.classList.add("hidden");
+            document.getElementById("download-box").classList.add("hidden");
+            document.getElementById("short-url-box").classList.add("hidden");
+        }
+
+        // 1. สร้าง QR Code ตรงๆ
+        function generateDirectQR() {
+            let textInput = document.getElementById("text-input").value.trim();
             let size = parseInt(document.getElementById("size-input").value);
 
-            if (!text) {
+            if (!textInput) {
                 alert("กรุณากรอกข้อความหรือ URL ก่อนครับ");
                 return;
             }
 
-            // ล้างค่า QR Code ตัวเก่าออกก่อน
-            qrcodeElement.innerHTML = "";
+            resetDisplay();
+
             qrcodeElement.classList.remove("hidden");
             document.getElementById("download-box").classList.remove("hidden");
 
-            // สร้าง QR Code ใหม่ตามขนาดที่เลือก
-            qrCodeInstance = new QRCode(qrcodeElement, {
-                text: text,
+            new QRCode(qrcodeElement, {
+                text: textInput,
                 width: size,
                 height: size,
-                colorDark : "#000000",
-                colorLight : "#ffffff",
-                correctLevel : QRCode.CorrectLevel.H
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
             });
         }
 
+        // 2. ย่อลิงก์ (ยิงตรงไป TinyURL ไม่ผ่าน Proxy)
+        async function shortenURLOnly() {
+            let textInput = document.getElementById("text-input").value.trim();
+            let size = parseInt(document.getElementById("size-input").value);
+
+            if (!textInput) {
+                alert("กรุณากรอก URL ก่อนครับ");
+                return;
+            }
+
+            if (!textInput.startsWith("http://") && !textInput.startsWith("https://")) {
+                alert("กรุณากรอกข้อมูลในรูปแบบ URL (เช่น มี https:// นำหน้า) เพื่อทำการย่อลิงก์ครับ");
+                return;
+            }
+
+            resetDisplay();
+            shortBtn.innerText = "กำลังย่อ...";
+            shortBtn.disabled = true;
+
+            try {
+                // เรียกใช้ Endpoint ของ TinyURL ที่อนุญาตให้เบราว์เซอร์ยิงข้ามโดเมน (CORS) ได้โดยตรง
+                //let response = await fetch(`https://api.tinyurl.com/api-create.php?url=${encodeURIComponent(textInput)}`);
+                 let response = await fetch(`https://tinyurl.com/api-create.php?url=${encodeURIComponent(textInput)}`);
+				 
+                if (response.ok) {
+                    let shortUrl = await response.text();
+                    shortUrl = shortUrl.trim();
+                    
+                    if(shortUrl && (shortUrl.startsWith("http://") || shortUrl.startsWith("https://"))) {
+                        document.getElementById("short-url-output").value = shortUrl;
+                        document.getElementById("short-url-box").classList.remove("hidden");
+
+                        qrcodeElement.classList.remove("hidden");
+                        document.getElementById("download-box").classList.remove("hidden");
+
+                        new QRCode(qrcodeElement, {
+                            text: shortUrl,
+                            width: size,
+                            height: size,
+                            colorDark: "#000000",
+                            colorLight: "#ffffff",
+                            correctLevel: QRCode.CorrectLevel.H
+                        });
+                    } else {
+                        throw new Error("Invalid response");
+                    }
+                } else {
+                    throw new Error("Server error");
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                alert("ระบบย่อลิงก์มีปัญหาชั่วคราว คุณสามารถใช้ปุ่มสร้าง QR Code ตรง เพื่อทำงานต่อได้ทันทีครับ");
+            } finally {
+                shortBtn.innerText = "ย่อลิงก์อย่างเดียว";
+                shortBtn.disabled = false;
+            }
+        }
+
+        function copyToClipboard() {
+            let copyText = document.getElementById("short-url-output");
+            copyText.select();
+            copyText.setSelectionRange(0, 99999);
+            navigator.clipboard.writeText(copyText.value);
+            alert("คัดลอกลิงก์สั้นเรียบร้อยแล้ว!");
+        }
+
         function downloadQR(format) {
-            // หาแท็ก img หรือ canvas ที่ถูกสร้างขึ้นในกรง QR Code
             let qrImg = qrcodeElement.querySelector("img");
             let qrCanvas = qrcodeElement.querySelector("canvas");
-            
             if (!qrImg && !qrCanvas) return;
 
             let finalCanvas = document.createElement("canvas");
@@ -89,12 +178,10 @@
             finalCanvas.width = size;
             finalCanvas.height = size;
 
-            // ฟังก์ชันสำหรับสั่งดาวน์โหลดจริง
             function triggerDownload(canvasElement) {
                 let mimeType = format === 'jpeg' ? 'image/jpeg' : 'image/png';
                 let fileExtension = format === 'jpeg' ? 'jpg' : 'png';
                 
-                // หากเลือกเป็น JPG ต้องวาดพื้นหลังสีขาวก่อน เพราะปกติ QR เจนมาเป็นพื้นหลังโปร่งแสง
                 if (format === 'jpeg') {
                     ctx.fillStyle = "#ffffff";
                     ctx.fillRect(0, 0, size, size);
@@ -108,11 +195,9 @@
                 imageLink.click();
             }
 
-            // จัดการกรณีที่ Library แสดงผลออกมาเป็น Canvas หรือ Img
             if (qrCanvas) {
                 triggerDownload(qrCanvas);
             } else if (qrImg) {
-                // รอให้ภาพโหลดเสร็จก่อนดึงข้อมูลไปแปลงไฟล์
                 if (qrImg.complete) {
                     triggerDownload(qrImg);
                 } else {
